@@ -54,7 +54,6 @@ html_content = """
   <style>
     :root{
       --bg:#0b1220;
-      --card:#0f172a;
       --muted:#94a3b8;
       --text:#e2e8f0;
       --border:rgba(148,163,184,.18);
@@ -159,7 +158,7 @@ html_content = """
       background-position: calc(1.2rem) 50%, calc(1rem) 50%;
       background-size: 6px 6px, 6px 6px;
       background-repeat:no-repeat;
-      padding-left: 2.2rem; /* السهم يسار في RTL */
+      padding-left: 2.2rem;
     }
 
     .error{
@@ -193,12 +192,12 @@ html_content = """
     }
     #btn:hover{transform: translateY(-1px); filter: brightness(1.04)}
     #btn:active{transform: translateY(0px)}
-    #btn:disabled{opacity:.
-
-65; cursor:not-allowed; transform:none}
+    #btn:disabled{opacity:.65; cursor:not-allowed; transform:none}
 
     .spinner{
-      width:18px; height:18px;
+
+
+width:18px; height:18px;
       border-radius:999px;
       border:2px solid rgba(7,17,31,.35);
       border-top-color: rgba(7,17,31,.95);
@@ -255,6 +254,7 @@ html_content = """
       opacity:.95;
       line-height:1.6;
       color:rgba(226,232,240,.92);
+      word-break: break-word;
     }
 
     .note{
@@ -275,7 +275,7 @@ html_content = """
         <h1>تحليل احتمالية مرض القلب</h1>
         <div class="badge">واجهة احترافية RTL</div>
       </div>
-      <div class="sub">أدخل البيانات الطبية بدقة ثم اضغط “تحليل البيانات”. ستظهر النتيجة في البطاقة اليمنى.</div>
+      <div class="sub">أدخل البيانات الطبية بدقة ثم اضغط “تحليل البيانات”. ستظهر النتيجة في البطاقة الأخرى.</div>
 
       <form id="form" novalidate>
         <div class="form-grid">
@@ -327,9 +327,10 @@ html_content = """
               <option value="0">0 (≤ 120)</option>
               <option value="1">1 (&gt; 120)</option>
             </select>
+            <div class="error">الرجاء اختيار القيمة.</div>
 
-<div class="error">الرجاء اختيار القيمة.</div>
-          </div>
+
+</div>
 
           <div class="field" id="f-ecg">
             <label for="ecg">تخطيط القلب (RestingECG)</label>
@@ -361,7 +362,7 @@ html_content = """
           <div class="field" id="f-oldpeak">
             <label for="oldpeak">Oldpeak</label>
             <input id="oldpeak" type="number" step="0.1" placeholder="مثال: 1.2" required />
-            <div class="error">الرجاء إدخال قيمة صحيحة (مثال: 0.0 إلى 10.0).</div>
+            <div class="error">الرجاء إدخال قيمة صحيحة (0.0 إلى 10.0).</div>
           </div>
 
           <div class="field" id="f-slope">
@@ -426,19 +427,26 @@ html_content = """
       el.classList.toggle("invalid", isInvalid);
     }
 
+    function showMessage(type, title, desc, percentText){
+      defaultMsg.style.display = "none";
+      box.style.display = "block";
+      box.className = "result-box " + type;
+      resultTitle.textContent = title;
+      resultDesc.textContent = desc;
+      resultPercent.textContent = percentText ?? "—%";
+    }
+
     function validate(){
-      // تنظيف الحالات القديمة
       ["f-age","f-sex","f-cp","f-bp","f-chol","f-fbs","f-ecg","f-maxhr","f-exang","f-oldpeak","f-slope"]
         .forEach(id => invalidate(id,false));
 
       let ok = true;
 
-      const age = Number(document.getElementById("age").value);
+const age = Number(document.getElementById("age").value);
       if(!Number.isFinite(age)  age < 1  age > 120){ invalidate("f-age",true); ok=false; }
 
       const sex = document.getElementById("sex").value;
-
-if(!sex){ invalidate("f-sex",true); ok=false; }
+      if(!sex){ invalidate("f-sex",true); ok=false; }
 
       const cp = document.getElementById("cp").value;
       if(!cp){ invalidate("f-cp",true); ok=false; }
@@ -471,7 +479,6 @@ if(!sex){ invalidate("f-sex",true); ok=false; }
       if(!slope){ invalidate("f-slope",true); ok=false; }
 
       if(!ok){
-        // إخفاء النتيجة القديمة إن وجدت
         box.style.display = "none";
         defaultMsg.style.display = "block";
         defaultMsg.textContent = "يرجى تصحيح الحقول المميزة باللون الأحمر.";
@@ -507,42 +514,72 @@ if(!sex){ invalidate("f-sex",true); ok=false; }
           body: JSON.stringify(data)
         });
 
+        const rawText = await res.text(); // مهم: نقرأ نص أولًا لتفادي فشل res.json()
+
         if(!res.ok){
-          throw new Error("HTTP " + res.status);
+          // يظهر لك رسالة واضحة داخل النتيجة بدل ما تختفي
+          showMessage(
+            "warn",
+            "تعذر جلب النتيجة",
+            الخادم أعاد خطأ HTTP (${res.status}). محتوى الاستجابة: ${rawText.slice(0, 200)},
+            "—%"
+          );
+          return;
         }
 
-        const json = await res.json();
+        let json;
+        try {
+          json = JSON.parse(rawText);
+        } catch {
+          showMessage(
+            "warn",
+            "الاستجابة ليست JSON",
+            تم استلام نص/HTML بدل JSON. جزء من الاستجابة: ${rawText.slice(0, 240)},
+            "—%"
+          );
+          return;
+        }
 
-        defaultMsg.style.display = "none";
-        box.style.display = "block";
+        // دعم اختلاف أسماء المفاتيح + تحويل النوع
+        const prob = Number(json.probability ?? json.proba ?? json.score ?? json.confidence);
+        const label = Number(json.label ?? json.prediction ?? json.class ?? json.result);
 
-        const probability = Number(json.probability);
-        const percent = Number.isFinite(probability) ? Math.round(probability * 100) : null;
+        const percent = Number.isFinite(prob) ? Math.round(prob * 100) : null;
 
-        resultPercent.textContent = (percent !== null ? percent : "—") + "%";
+        // إذا ما وصلنا probability، ما يمنع نعرض label فقط
+        const percentText = (percent !== null) ? (percent + "%") : "—%";
 
-        // label: 1 = risk, 0 = safe (حسب كودك)
-        if (json.label === 1) {
-          box.className = "result-box risk";
-          resultTitle.textContent = "خطر محتمل";
-          resultDesc.textContent = "النموذج يشير إلى احتمالية وجود مؤشرات لمرض القلب. يُفضل مراجعة مختص لإجراء فحوصات إضافية.";
-        } else if (json.label === 0) {
-          box.className = "result-box safe";
-          resultTitle.textContent = "سليم (خطر منخفض)";
-          resultDesc.textContent = "النموذج يشير إلى عدم وجود مؤشرات قوية لمرض القلب وفقاً للمدخلات الحالية.";
+        if (label === 1) {
+          showMessage(
+            "risk",
+            "خطر محتمل",
+
+
+"النموذج يشير إلى احتمالية وجود مؤشرات لمرض القلب. يُفضل مراجعة مختص لإجراء فحوصات إضافية.",
+            percentText
+          );
+        } else if (label === 0) {
+          showMessage(
+            "safe",
+            "سليم (خطر منخفض)",
+            "النموذج يشير إلى عدم وجود مؤشرات قوية لمرض القلب وفقاً للمدخلات الحالية.",
+            percentText
+          );
         } else {
-          box.className = "result-box warn";
-          resultTitle.textContent = "نتيجة غير واضحة";
-          resultDesc.textContent = "تم استلام استجابة غير متوقعة من الخادم. جرّب مرة أخرى أو تأكد من صيغة الإخراج.";
+          // ما عرفنا label -> نعرض الاستجابة كاملة للمساعدة
+          showMessage(
+            "warn",
+            "صيغة استجابة غير متوقعة",
+            "الرد المستلم: " + JSON.stringify(json),
+            percentText
+          );
         }
 
       } catch (err) {
         console.error(err);
         box.style.display = "none";
         defaultMsg.style.display = "block";
-        defaultMsg.textContent = "حدث خطأ في الاتصال بالخادم أو في الاستجابة.
-
-تأكد من تشغيل الـ API ثم أعد المحاولة.";
+        defaultMsg.textContent = "حدث خطأ في الاتصال بالخادم. تأكد من تشغيل الـ API ثم أعد المحاولة.";
         alert("حدث خطأ في الاتصال بالخادم");
       } finally {
         setLoading(false);
@@ -551,8 +588,6 @@ if(!sex){ invalidate("f-sex",true); ok=false; }
   </script>
 </body>
 </html>
-"""
-
 # ==========================================
 # 3. FASTAPI BACKEND
 # ==========================================
@@ -621,3 +656,4 @@ if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
