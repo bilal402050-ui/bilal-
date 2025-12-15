@@ -43,165 +43,448 @@ print("Naive Bayes Model Trained Successfully on heart.csv!")
 # 2. HTML INTERFACE (Arabic Dark Theme)
 # ==========================================
 html_content = """
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <title>توقّع مرض القلب</title>
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <style>
-    :root {
-      --bg: #020617;
-      --card-bg: #1e293b;
-      --primary: #2563eb;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --border: #334155;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--text-main);
-      display: flex; align-items: center; justify-content: center;
-      padding: 20px;
-    }
-    .container {
-      width: 100%; max-width: 900px;
-      display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px;
-    }
-    @media (max-width: 768px) { .container { grid-template-columns: 1fr; } }
-    
-    .card {
-      background: var(--card-bg); border-radius: 16px;
-      padding: 24px; border: 1px solid var(--border);
-      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-    }
-    h1 { margin: 0 0 10px 0; font-size: 1.25rem; color: #60a5fa; }
-    p { margin: 0 0 20px 0; font-size: 0.85rem; color: var(--text-muted); }
-    
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .full { grid-column: 1 / -1; }
-    
-    label { display: block; font-size: 0.8rem; margin-bottom: 4px; color: #cbd5e1; }
-    input, select {
-      width: 100%; padding: 10px; border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0f172a; color: white;
-      font-size: 0.9rem; outline: none;
-    }
-    input:focus, select:focus { border-color: var(--primary); }
-    
-    button {
-      width: 100%; margin-top: 20px; padding: 12px;
-      background: var(--primary); color: white;
-      border: none; border-radius: 8px; font-weight: bold;
-      cursor: pointer; transition: 0.2s;
-    }
-    button:hover { background: #1d4ed8; }
-    button:disabled { opacity: 0.7; }
+  <title>تحليل احتمالية مرض القلب</title>
 
-    /* Result Side */
-    .result-box {
-      text-align: center; display: none;
-      padding: 20px; border-radius: 12px;
-      margin-top: 20px;
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f172a;
+      --muted:#94a3b8;
+      --text:#e2e8f0;
+      --border:rgba(148,163,184,.18);
+      --shadow: 0 20px 50px rgba(0,0,0,.35);
+
+      --primary:#38bdf8;
+      --primary2:#60a5fa;
+
+      --safe-bg: rgba(34,197,94,.12);
+      --safe-bd: rgba(34,197,94,.35);
+      --risk-bg: rgba(239,68,68,.12);
+      --risk-bd: rgba(239,68,68,.35);
+      --warn-bg: rgba(245,158,11,.12);
+      --warn-bd: rgba(245,158,11,.35);
     }
-    .safe { background: rgba(34, 197, 94, 0.2); border: 1px solid #22c55e; color: #4ade80; }
-    .risk { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; }
-    .big-percent { font-size: 2.5rem; font-weight: 800; margin: 10px 0; }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Tahoma, Arial;
+      background:
+        radial-gradient(800px 500px at 10% 10%, rgba(56,189,248,.18), transparent 60%),
+        radial-gradient(700px 450px at 90% 15%, rgba(34,197,94,.16), transparent 60%),
+        var(--bg);
+      color:var(--text);
+    }
+
+    .wrapper{
+      width:min(1100px, 92%);
+      margin: clamp(18px, 4vw, 40px) auto;
+      display:grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap:16px;
+    }
+    @media (max-width: 900px){ .wrapper{grid-template-columns:1fr} }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border:1px solid var(--border);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      padding:18px;
+      backdrop-filter: blur(10px);
+    }
+
+    .title{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:6px;
+    }
+    h1{margin:0; font-size:1.25rem}
+    .badge{
+      font-size:.8rem;
+      color:var(--muted);
+      border:1px solid var(--border);
+      padding:6px 10px;
+      border-radius:999px;
+      background: rgba(15,23,42,.35);
+      white-space:nowrap;
+    }
+    .sub{
+      color:var(--muted);
+      font-size:.95rem;
+      margin-bottom:16px;
+      line-height:1.6;
+    }
+
+    .form-grid{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:12px;
+    }
+    @media (max-width: 700px){ .form-grid{grid-template-columns:1fr} }
+
+    .field{display:flex; flex-direction:column; gap:8px}
+    label{font-size:.9rem; color:var(--muted)}
+
+    input, select{
+      width:100%;
+      padding:12px 12px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background: rgba(15,23,42,.75);
+      color:var(--text);
+      outline:none;
+      transition: .2s ease;
+    }
+    input::placeholder{color: rgba(148,163,184,.55)}
+    input:focus, select:focus{
+      border-color: rgba(56,189,248,.7);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.15);
+    }
+
+    select{
+      appearance:none;
+      background-image:
+        linear-gradient(45deg, transparent 50%, rgba(226,232,240,.9) 50%),
+        linear-gradient(135deg, rgba(226,232,240,.9) 50%, transparent 50%);
+      background-position: calc(1.2rem) 50%, calc(1rem) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat:no-repeat;
+      padding-left: 2.2rem; /* السهم يسار في RTL */
+    }
+
+    .error{
+      display:none;
+      font-size:.82rem;
+      color:#fca5a5;
+      margin-top:2px;
+    }
+    .invalid input, .invalid select{
+      border-color: rgba(239,68,68,.6);
+      box-shadow: 0 0 0 4px rgba(239,68,68,.12);
+    }
+    .invalid .error{display:block}
+
+    #btn{
+      width:100%;
+      margin-top:14px;
+      padding:12px 14px;
+      border:0;
+      border-radius:14px;
+      color:#07111f;
+      font-weight:800;
+      cursor:pointer;
+      background: linear-gradient(90deg, var(--primary), var(--primary2));
+      box-shadow: 0 12px 30px rgba(56,189,248,.18);
+      transition: .2s ease;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+    }
+    #btn:hover{transform: translateY(-1px); filter: brightness(1.04)}
+    #btn:active{transform: translateY(0px)}
+    #btn:disabled{opacity:.
+
+65; cursor:not-allowed; transform:none}
+
+    .spinner{
+      width:18px; height:18px;
+      border-radius:999px;
+      border:2px solid rgba(7,17,31,.35);
+      border-top-color: rgba(7,17,31,.95);
+      animation: spin .8s linear infinite;
+      display:none;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+    #btn.loading .spinner{display:inline-block}
+
+    .result-head{
+      margin:0 0 10px;
+      font-size:1.05rem;
+      color:#94a3b8;
+    }
+
+    #default-msg{
+      color: var(--muted);
+      text-align:center;
+      padding:14px;
+      border:1px dashed var(--border);
+      border-radius:14px;
+      background: rgba(15,23,42,.35);
+      margin-top:10px;
+    }
+
+    .result-box{
+      display:none;
+      margin-top:10px;
+      padding:14px;
+      border-radius:16px;
+      border:1px solid var(--border);
+      background: rgba(15,23,42,.35);
+    }
+
+    .result-box.safe{ background: var(--safe-bg); border-color: var(--safe-bd); }
+    .result-box.risk{ background: var(--risk-bg); border-color: var(--risk-bd); }
+    .result-box.warn{ background: var(--warn-bg); border-color: var(--warn-bd); }
+
+    .result-title{
+      font-weight:900;
+      font-size:1.15rem;
+      margin-bottom:4px;
+    }
+
+    .big-percent{
+      font-size:2.4rem;
+      font-weight:900;
+      letter-spacing:.5px;
+      margin:8px 0 6px;
+    }
+
+    .result-desc{
+      font-size:.92rem;
+      opacity:.95;
+      line-height:1.6;
+      color:rgba(226,232,240,.92);
+    }
+
+    .note{
+      margin-top:12px;
+      font-size:.82rem;
+      color:rgba(148,163,184,.85);
+      line-height:1.6;
+    }
   </style>
 </head>
+
 <body>
+  <div class="wrapper">
 
-  <div class="container">
-    <!-- INPUT FORM -->
+    <!-- FORM SIDE -->
     <div class="card">
-      <h1>تحليل صحة القلب (Naive Bayes)</h1>
-      <p>أدخل البيانات الطبية للتحليل بواسطة الذكاء الاصطناعي.</p>
-      
-      <form id="form">
-        <div class="grid">
-          <div><label>العمر (Age)</label><input id="age" type="number" required></div>
-          <div>
-            <label>الجنس (Sex)</label>
-            <select id="sex"><option value="M">ذكر</option><option value="F">أنثى</option></select>
+      <div class="title">
+        <h1>تحليل احتمالية مرض القلب</h1>
+        <div class="badge">واجهة احترافية RTL</div>
+      </div>
+      <div class="sub">أدخل البيانات الطبية بدقة ثم اضغط “تحليل البيانات”. ستظهر النتيجة في البطاقة اليمنى.</div>
+
+      <form id="form" novalidate>
+        <div class="form-grid">
+
+          <div class="field" id="f-age">
+            <label for="age">العمر (Age)</label>
+            <input id="age" type="number" min="1" max="120" placeholder="مثال: 45" required />
+            <div class="error">الرجاء إدخال عمر صحيح.</div>
           </div>
-          
-          <div class="full">
-            <label>نوع ألم الصدر (Chest Pain)</label>
-            <select id="cp">
-              <option value="ASY">ASY (بدون أعراض)</option>
-              <option value="NAP">NAP (ألم غير ذبحية)</option>
-              <option value="ATA">ATA (ذبحية غير نمطية)</option>
-              <option value="TA">TA (ذبحية نمطية)</option>
+
+          <div class="field" id="f-sex">
+            <label for="sex">الجنس (Sex)</label>
+            <select id="sex" required>
+              <option value="" selected disabled>اختر</option>
+              <option value="M">ذكر (Male)</option>
+              <option value="F">أنثى (Female)</option>
             </select>
+            <div class="error">الرجاء اختيار الجنس.</div>
           </div>
 
-          <div><label>ضغط الدم (RestingBP)</label><input id="bp" type="number" required></div>
-          <div><label>الكوليسترول (Cholesterol)</label><input id="chol" type="number" required></div>
-          
-          <div>
-            <label>سكر الصيام (FastingBS)</label>
-            <select id="fbs">
-              <option value="0">أقل من 120 (0)</option>
-              <option value="1">أعلى من 120 (1)</option>
+          <div class="field" id="f-cp">
+            <label for="cp">نوع ألم الصدر (ChestPainType)</label>
+            <select id="cp" required>
+              <option value="" selected disabled>اختر</option>
+              <option value="TA">TA</option>
+              <option value="ATA">ATA</option>
+              <option value="NAP">NAP</option>
+              <option value="ASY">ASY</option>
             </select>
+            <div class="error">الرجاء اختيار نوع ألم الصدر.</div>
           </div>
 
-          <div>
-            <label>تخطيط القلب (RestingECG)</label>
-            <select id="ecg">
-              <option value="Normal">Normal (طبيعي)</option>
-              <option value="ST">ST (تغيرات ST)</option>
-              <option value="LVH">LVH (تضخم البطين)</option>
+          <div class="field" id="f-bp">
+            <label for="bp">ضغط الدم أثناء الراحة (RestingBP)</label>
+            <input id="bp" type="number" min="1" placeholder="مثال: 120" required />
+            <div class="error">الرجاء إدخال قيمة ضغط صحيحة.</div>
+          </div>
+
+          <div class="field" id="f-chol">
+            <label for="chol">الكوليسترول (Cholesterol)</label>
+            <input id="chol" type="number" min="0" placeholder="مثال: 200" required />
+            <div class="error">الرجاء إدخال قيمة كوليسترول صحيحة.</div>
+          </div>
+
+          <div class="field" id="f-fbs">
+            <label for="fbs">سكر صائم (FastingBS)</label>
+            <select id="fbs" required>
+              <option value="" selected disabled>اختر</option>
+              <option value="0">0 (≤ 120)</option>
+              <option value="1">1 (&gt; 120)</option>
             </select>
+
+<div class="error">الرجاء اختيار القيمة.</div>
           </div>
 
-          <div><label>أقصى نبض (MaxHR)</label><input id="maxhr" type="number" required></div>
-          
-          <div>
-            <label>ذبحة مع الجهد (ExAngina)</label>
-            <select id="exang"><option value="N">لا (No)</option><option value="Y">نعم (Yes)</option></select>
+          <div class="field" id="f-ecg">
+            <label for="ecg">تخطيط القلب (RestingECG)</label>
+            <select id="ecg" required>
+              <option value="" selected disabled>اختر</option>
+              <option value="Normal">Normal</option>
+              <option value="ST">ST</option>
+              <option value="LVH">LVH</option>
+            </select>
+            <div class="error">الرجاء اختيار نوع التخطيط.</div>
           </div>
 
-          <div><label>Oldpeak</label><input id="oldpeak" type="number" step="0.1" required></div>
-          
-          <div>
-            <label>ميل ST (ST Slope)</label>
-            <select id="slope">
+          <div class="field" id="f-maxhr">
+            <label for="maxhr">أقصى نبض (MaxHR)</label>
+            <input id="maxhr" type="number" min="1" placeholder="مثال: 150" required />
+            <div class="error">الرجاء إدخال نبض صحيح.</div>
+          </div>
+
+          <div class="field" id="f-exang">
+            <label for="exang">ذبحة مع الجهد (ExerciseAngina)</label>
+            <select id="exang" required>
+              <option value="" selected disabled>اختر</option>
+              <option value="N">لا (No)</option>
+              <option value="Y">نعم (Yes)</option>
+            </select>
+            <div class="error">الرجاء اختيار القيمة.</div>
+          </div>
+
+          <div class="field" id="f-oldpeak">
+            <label for="oldpeak">Oldpeak</label>
+            <input id="oldpeak" type="number" step="0.1" placeholder="مثال: 1.2" required />
+            <div class="error">الرجاء إدخال قيمة صحيحة (مثال: 0.0 إلى 10.0).</div>
+          </div>
+
+          <div class="field" id="f-slope">
+            <label for="slope">ميل ST (ST Slope)</label>
+            <select id="slope" required>
+              <option value="" selected disabled>اختر</option>
               <option value="Flat">Flat (مسطح)</option>
               <option value="Up">Up (صاعد)</option>
               <option value="Down">Down (هابط)</option>
             </select>
+            <div class="error">الرجاء اختيار الميل.</div>
           </div>
+
         </div>
 
-        <button type="submit" id="btn">تحليل البيانات</button>
+        <button type="submit" id="btn">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-text">تحليل البيانات</span>
+        </button>
+
+        <div class="note">
+          ملاحظة: هذه النتيجة تقديرية بحسب النموذج، وليست بديلاً عن التشخيص الطبي.
+        </div>
       </form>
     </div>
 
     <!-- RESULT SIDE -->
     <div class="card" style="display:flex; flex-direction:column; justify-content:center;">
-      <h2 style="margin-top:0; font-size:1.1rem; color:#94a3b8;">النتيجة</h2>
-      <div id="default-msg" style="text-align:center; color:#64748b; margin-top:20px;">
-        بانتظار إدخال البيانات...
-      </div>
-      
+      <h2 class="result-head">النتيجة</h2>
+
+      <div id="default-msg">بانتظار إدخال البيانات...</div>
+
       <div id="result-box" class="result-box">
-        <div id="result-title" style="font-weight:bold; font-size:1.2rem;"></div>
+        <div id="result-title" class="result-title"></div>
         <div id="result-percent" class="big-percent"></div>
-        <div id="result-desc" style="font-size:0.9rem; opacity:0.9;"></div>
+        <div id="result-desc" class="result-desc"></div>
       </div>
     </div>
+
   </div>
 
   <script>
-    document.getElementById("form").addEventListener("submit", async (e) => {
+    const form = document.getElementById("form");
+    const btn = document.getElementById("btn");
+    const btnText = btn.querySelector(".btn-text");
+
+    const defaultMsg = document.getElementById("default-msg");
+    const box = document.getElementById("result-box");
+    const resultTitle = document.getElementById("result-title");
+    const resultPercent = document.getElementById("result-percent");
+    const resultDesc = document.getElementById("result-desc");
+
+    function setLoading(isLoading){
+      btn.disabled = isLoading;
+      btn.classList.toggle("loading", isLoading);
+      btnText.textContent = isLoading ? "جاري التحليل…" : "تحليل البيانات";
+    }
+
+    function invalidate(fieldId, isInvalid){
+      const el = document.getElementById(fieldId);
+      if(!el) return;
+      el.classList.toggle("invalid", isInvalid);
+    }
+
+    function validate(){
+      // تنظيف الحالات القديمة
+      ["f-age","f-sex","f-cp","f-bp","f-chol","f-fbs","f-ecg","f-maxhr","f-exang","f-oldpeak","f-slope"]
+        .forEach(id => invalidate(id,false));
+
+      let ok = true;
+
+      const age = Number(document.getElementById("age").value);
+      if(!Number.isFinite(age)  age < 1  age > 120){ invalidate("f-age",true); ok=false; }
+
+      const sex = document.getElementById("sex").value;
+
+if(!sex){ invalidate("f-sex",true); ok=false; }
+
+      const cp = document.getElementById("cp").value;
+      if(!cp){ invalidate("f-cp",true); ok=false; }
+
+      const bp = Number(document.getElementById("bp").value);
+      if(!Number.isFinite(bp) || bp < 1){ invalidate("f-bp",true); ok=false; }
+
+      const chol = Number(document.getElementById("chol").value);
+      if(!Number.isFinite(chol) || chol < 0){ invalidate("f-chol",true); ok=false; }
+
+      const fbs = document.getElementById("fbs").value;
+      if(fbs !== "0" && fbs !== "1"){ invalidate("f-fbs",true); ok=false; }
+
+      const ecg = document.getElementById("ecg").value;
+      if(!ecg){ invalidate("f-ecg",true); ok=false; }
+
+      const maxhr = Number(document.getElementById("maxhr").value);
+      if(!Number.isFinite(maxhr) || maxhr < 1){ invalidate("f-maxhr",true); ok=false; }
+
+      const exang = document.getElementById("exang").value;
+      if(exang !== "N" && exang !== "Y"){ invalidate("f-exang",true); ok=false; }
+
+      const oldpeakRaw = document.getElementById("oldpeak").value;
+      const oldpeak = Number(oldpeakRaw);
+      if(oldpeakRaw === ""  !Number.isFinite(oldpeak)  oldpeak < 0 || oldpeak > 10){
+        invalidate("f-oldpeak",true); ok=false;
+      }
+
+      const slope = document.getElementById("slope").value;
+      if(!slope){ invalidate("f-slope",true); ok=false; }
+
+      if(!ok){
+        // إخفاء النتيجة القديمة إن وجدت
+        box.style.display = "none";
+        defaultMsg.style.display = "block";
+        defaultMsg.textContent = "يرجى تصحيح الحقول المميزة باللون الأحمر.";
+      }
+
+      return ok;
+    }
+
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = document.getElementById("btn");
-      btn.innerHTML = "جاري التحليل...";
-      btn.disabled = true;
+      if(!validate()) return;
+
+      setLoading(true);
 
       const data = {
         Age: Number(document.getElementById("age").value),
@@ -223,31 +506,46 @@ html_content = """
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data)
         });
-        const json = await res.json();
-        
-        document.getElementById("default-msg").style.display = "none";
-        const box = document.getElementById("result-box");
-        box.style.display = "block";
-        
-        const percent = Math.round(json.probability * 100);
-        document.getElementById("result-percent").innerText = percent + "%";
 
+        if(!res.ok){
+          throw new Error("HTTP " + res.status);
+        }
+
+        const json = await res.json();
+
+        defaultMsg.style.display = "none";
+        box.style.display = "block";
+
+        const probability = Number(json.probability);
+        const percent = Number.isFinite(probability) ? Math.round(probability * 100) : null;
+
+        resultPercent.textContent = (percent !== null ? percent : "—") + "%";
+
+        // label: 1 = risk, 0 = safe (حسب كودك)
         if (json.label === 1) {
           box.className = "result-box risk";
-          document.getElementById("result-title").innerText = "خطر محتمل";
-          document.getElementById("result-desc").innerText = "النموذج يشير إلى احتمالية وجود مرض القلب.";
-        } else {
+          resultTitle.textContent = "خطر محتمل";
+          resultDesc.textContent = "النموذج يشير إلى احتمالية وجود مؤشرات لمرض القلب. يُفضل مراجعة مختص لإجراء فحوصات إضافية.";
+        } else if (json.label === 0) {
           box.className = "result-box safe";
-          document.getElementById("result-title").innerText = "سليم (خطر منخفض)";
-          document.getElementById("result-desc").innerText = "النموذج يشير إلى عدم وجود مؤشرات قوية لمرض القلب.";
+          resultTitle.textContent = "سليم (خطر منخفض)";
+          resultDesc.textContent = "النموذج يشير إلى عدم وجود مؤشرات قوية لمرض القلب وفقاً للمدخلات الحالية.";
+        } else {
+          box.className = "result-box warn";
+          resultTitle.textContent = "نتيجة غير واضحة";
+          resultDesc.textContent = "تم استلام استجابة غير متوقعة من الخادم. جرّب مرة أخرى أو تأكد من صيغة الإخراج.";
         }
 
       } catch (err) {
-        alert("حدث خطأ في الاتصال بالخادم");
         console.error(err);
+        box.style.display = "none";
+        defaultMsg.style.display = "block";
+        defaultMsg.textContent = "حدث خطأ في الاتصال بالخادم أو في الاستجابة.
+
+تأكد من تشغيل الـ API ثم أعد المحاولة.";
+        alert("حدث خطأ في الاتصال بالخادم");
       } finally {
-        btn.innerHTML = "تحليل البيانات";
-        btn.disabled = false;
+        setLoading(false);
       }
     });
   </script>
@@ -321,4 +619,5 @@ def predict(data: HeartInput):
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)
